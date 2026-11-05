@@ -11,3 +11,12 @@ dependencies = [
     "numpy>=2.5.4",
     "pydantic>=2.14.3",
 ]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+]
+
+[tool.mypy]
+exclude = ["llm_sdk"]
