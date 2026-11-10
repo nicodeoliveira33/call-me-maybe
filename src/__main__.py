@@ -1,5 +1,6 @@
 import sys
 import json
+import argparse
 
 from pydantic import ValidationError
 
@@ -7,10 +8,11 @@ from src.files import load_functions, load_prompts
 
 
 def main() -> None:
-    """."""
+    """Read arguments, load the inputs and output them."""
+    args = parse_args()
     try:
-        functions = load_functions("data/input/functions_definition.json")
-        prompts = load_prompts("data/input/function_calling_tests.json")
+        functions = load_functions(args.functions_definition)
+        prompts = load_prompts(args.input)
     except OSError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
@@ -22,6 +24,32 @@ def main() -> None:
         sys.exit(1)
     print(functions)
     print(prompts)
+
+
+def parse_args() -> argparse.Namespace:
+    """Read the command line arguments.
+
+    Returns:
+        Parsed arguments, with defaults applied.
+    """
+    parser = argparse.ArgumentParser(description="Translate natural language "
+                                     "prompts into functions calls")
+    parser.add_argument(
+        "--functions_definition",
+        default="data/input/functions_definition.json",
+        help="functions_definition JSON file to read",
+    )
+    parser.add_argument(
+        "--input",
+        default="data/input/function_calling_tests.json",
+        help="function_calling_tests JSON file to read",
+    )
+    parser.add_argument(
+        "--output",
+        default="data/output/function_calls.json",
+        help="JSON file with output"
+    )
+    return parser.parse_args()
 
 
 if __name__ == "__main__":
