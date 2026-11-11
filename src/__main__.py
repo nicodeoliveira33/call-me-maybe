@@ -22,6 +22,9 @@ def main() -> None:
     except ValidationError as e:
         print(f"Error: Invalid data structure: {e}", file=sys.stderr)
         sys.exit(1)
+    except ValueError as e:
+        print(f"Error: Invalid content in JSON file: {e}", file=sys.stderr)
+        sys.exit(1)
     print(functions)
     print(prompts)
 
