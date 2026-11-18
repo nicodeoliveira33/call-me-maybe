@@ -36,7 +36,7 @@ def parse_args() -> argparse.Namespace:
         Parsed arguments, with defaults applied.
     """
     parser = argparse.ArgumentParser(description="Translate natural language "
-                                     "prompts into functions calls")
+                                     "prompts into function calls")
     parser.add_argument(
         "--functions_definition",
         default="data/input/functions_definition.json",
