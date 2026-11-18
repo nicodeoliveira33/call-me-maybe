@@ -29,7 +29,7 @@ print(path)
 # print(model.decode([max_index]))
 
 with open(path) as f:
-    data = json.load(f)
+    vocab_data = json.load(f)
 # print(len(data))
 # print(data["Ġis"])
 # print(data["ĠParis"])
@@ -39,11 +39,11 @@ with open(path) as f:
 # print(model.decode([151645]))
 # print(model.decode([151935]))
 
-text_id: dict[int, str] = {}
-for text, id in data.items():
-    text_id[id] = text
-print(text_id[374])
-print(text_id[12095])
+id_to_text: dict[int, str] = {}
+for text, token_id in vocab_data.items():
+    id_to_text[token_id] = text
+print(id_to_text[374])
+print(id_to_text[12095])
 input_ids = model.encode(" café").tolist()[0]
 for token_id in input_ids:
-    print(text_id[token_id])
+    print(id_to_text[token_id])
