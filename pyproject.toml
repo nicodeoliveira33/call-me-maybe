@@ -21,6 +21,11 @@ dev = [
 
 [tool.mypy]
 exclude = ["llm_sdk"]
+mypy_path = ["llm_sdk"]
+
+[[tool.mypy.overrides]]
+module = "llm_sdk.*"
+follow_imports = "silent"
 
 [tool.uv.workspace]
 members = [
