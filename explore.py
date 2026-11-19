@@ -1,17 +1,22 @@
 # import json
 
 from llm_sdk import Small_LLM_Model
-from src.decoder import load_vocab
+from src.decoder import generate_text
 
 
 model = Small_LLM_Model()
 path = model.get_path_to_vocab_file()
 # print(path)
 
-clean_vocab = load_vocab(path)
-print(repr(clean_vocab[374]))
-print(repr(clean_vocab[12095]))
+print(repr(generate_text(model, "The capital of France is", 20)))
 
+# clean_vocab = load_vocab(path)
+
+# print(repr(clean_vocab[374]))
+# print(repr(clean_vocab[12095]))
+
+# for token_id in model.encode(" café").tolist()[0]:
+#     print(token_id, repr(clean_vocab[token_id]))
 
 # input_ids = model.encode("What is the sum of 2 and 3?")
 # print(input_ids)
