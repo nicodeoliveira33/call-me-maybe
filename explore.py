@@ -8,7 +8,7 @@ model = Small_LLM_Model()
 path = model.get_path_to_vocab_file()
 # print(path)
 
-print(repr(generate_text(model, "The capital of France is", 20)))
+print(repr(generate_text(model, "1 + 1 =", 20)))
 
 # clean_vocab = load_vocab(path)
 

@@ -49,9 +49,6 @@ def generate_text(model: Small_LLM_Model,
         logits = model.get_logits_from_input_ids(input_ids)
         max_logit = max(logits)
         next_id = logits.index(max_logit)
-        print(len(input_ids))
-        print(next_id)
-        print(repr(model.decode([next_id])))
         if next_id == END_OF_TEXT_ID:
             break
         generated_ids.append(next_id)
