@@ -2,6 +2,8 @@ import json
 
 from llm_sdk import Small_LLM_Model
 
+from src.models import Function
+
 END_OF_TEXT_ID = 151643
 
 
@@ -54,3 +56,24 @@ def generate_text(model: Small_LLM_Model,
         generated_ids.append(next_id)
     generated_text = model.decode(generated_ids)
     return generated_text
+
+
+def create_context(functions: list[Function], prompt: str) -> str:
+    """Create context with request and functions available for the prompt.
+
+    Args:
+        functions: Functions loaded from the definitions file; the name
+            and description of each one are listed in the context.
+        prompt: Request from user.
+
+    Returns:
+        The context text: one line per function with its name and
+        description, then the user request, ending with {"name": " so
+        that the model's next tokens are the name of a function.
+    """
+    context: str = "Functions:\n"
+    for function in functions:
+        context += f"- {function.name}: {function.description}\n"
+    context += f"\nRequest: {prompt}\n"
+    context += '{"name": "'
+    return context
