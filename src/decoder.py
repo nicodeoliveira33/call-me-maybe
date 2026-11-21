@@ -77,3 +77,78 @@ def create_context(functions: list[Function], prompt: str) -> str:
     context += f"\nRequest: {prompt}\n"
     context += '{"name": "'
     return context
+
+
+def mask_names_logits(logits: list[float],
+                      generated_text: str,
+                      names: list[str],
+                      vocab: dict[int, str]) -> list[float]:
+    """Hide every token that cannot lead to a valid function name.
+
+    A token is allowed when the text generated so far plus the token's
+    text is still the beginning of at least one name. Token IDs that are
+    not in the vocabulary are never allowed.
+
+    Args:
+        logits: Scores from the model, one per token ID.
+        generated_text: Text of the name generated so far.
+        names: Names of the available functions.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        A new list with the same scores for allowed tokens and -inf for
+        every other token. The input list is not changed.
+    """
+    masked_logits: list[float] = []
+    for token_id, score in enumerate(logits):
+        if token_id not in vocab:
+            masked_logits.append(float("-inf"))
+            continue
+        text_candidate = generated_text + vocab[token_id]
+        if not any(name.startswith(text_candidate) for name in names):
+            score = float("-inf")
+        masked_logits.append(score)
+    return masked_logits
+
+
+def generate_name(model: Small_LLM_Model,
+                  functions: list[Function],
+                  prompt: str,
+                  vocab: dict[int, str]) -> str:
+    """Let the model choose the function name for a request.
+
+    Build the context, then generate one token at a time: at each step,
+    mask the logits so that only tokens leading to a valid name remain,
+    and pick the highest score. Stop when no token is allowed or when the
+    token limit (the length of the longest name) is reached.
+
+    Args:
+        model: Loaded language model used to encode and score.
+        functions: Functions loaded from the definitions file; the name
+            and description of each one are listed in the context.
+        prompt: Request from user.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        The name of one of the given functions. The mask guarantees that
+        the generated text is always a complete, existing name.
+    """
+    names: list[str] = [function.name for function in functions]
+    limit: int = len(max(names, key=len))
+    context: str = create_context(functions, prompt)
+    context_ids: list[int] = model.encode(context).tolist()[0]
+    generated_ids: list[int] = []
+    generated_name: str = ""
+    while len(generated_ids) < limit:
+        input_ids = context_ids + generated_ids
+        logits = model.get_logits_from_input_ids(input_ids)
+        masked_logits = mask_names_logits(logits, generated_name, names, vocab)
+        max_logit = max(masked_logits)
+        if max_logit == float("-inf"):
+            break
+        next_id = masked_logits.index(max_logit)
+        generated_ids.append(next_id)
+        generated_name += vocab[next_id]
+    return generated_name
+
+
