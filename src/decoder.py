@@ -150,5 +150,3 @@ def generate_name(model: Small_LLM_Model,
         generated_ids.append(next_id)
         generated_name += vocab[next_id]
     return generated_name
-
-
