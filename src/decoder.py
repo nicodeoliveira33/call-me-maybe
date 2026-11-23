@@ -77,21 +77,21 @@ def mask_names_logits(logits: list[float],
 
 
 def generate_name(model: Small_LLM_Model,
+                  context: str,
                   functions: list[Function],
-                  prompt: str,
                   vocab: dict[int, str]) -> str:
     """Let the model choose the function name for a request.
 
-    Build the context, then generate one token at a time: at each step,
-    mask the logits so that only tokens leading to a valid name remain,
-    and pick the highest score. Stop when no token is allowed or when the
-    token limit (the length of the longest name) is reached.
+    Generate one token at a time: at each step, mask the logits
+    so that only tokens leading to a valid name remain, and
+    pick the highest score. Stop when no token is allowed or
+    when the token limit (the length of the longest name) is reached.
 
     Args:
         model: Loaded language model used to encode and score.
+        context: Context text from create_context, ending with {"name": ".
         functions: Functions loaded from the definitions file; the name
             and description of each one are listed in the context.
-        prompt: Request from user.
         vocab: Text of each token ID, from load_vocab.
 
     Returns:
@@ -100,7 +100,6 @@ def generate_name(model: Small_LLM_Model,
     """
     names: list[str] = [function.name for function in functions]
     limit: int = len(max(names, key=len))
-    context: str = create_context(functions, prompt)
     context_ids: list[int] = model.encode(context).tolist()[0]
     generated_ids: list[int] = []
     generated_name: str = ""
@@ -115,6 +114,51 @@ def generate_name(model: Small_LLM_Model,
         generated_ids.append(next_id)
         generated_name += vocab[next_id]
     return generated_name
+
+
+def generate_parameters(
+        model: Small_LLM_Model,
+        context: str,
+        function: Function,
+        vocab: dict[int, str]) -> dict[str, str | float | bool]:
+    """Let the model generate a value for each parameter of a function.
+
+    For each parameter, write its key into the context, generate the value
+    with the mask of its type, then add the value to the context so the
+    next parameter sees it.
+
+    Args:
+        model: Loaded language model used to encode and score.
+        context: Context text ending with "parameters": {, ready for the
+            first key.
+        function: The function chosen by the model; its parameters give
+            the names and types to generate.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        Maps each parameter name to its generated value, with the Python
+        type that matches its JSON type.
+
+    Raises:
+        ValueError: If a parameter has a type that is not supported.
+    """
+    parameters: dict[str, str | float | bool] = {}
+    for param, type_spec in function.parameters.items():
+        if len(parameters) > 0:
+            context += ", "
+        context += f'"{param}": '
+        if type_spec.type == "number":
+            value = 0.0  # TODO: generate_number
+        elif type_spec.type == "string":
+            value = ""  # TODO: generate_string
+        elif type_spec.type == "boolean":
+            value = False  # TODO: generate_boolean
+        else:
+            raise ValueError(f"Unknown type: {type_spec.type} on "
+                             f"parameter: {param}.")
+        parameters[param] = value
+        context += json.dumps(value)
+    return parameters
 
 
 def is_number_start(text: str) -> bool:
@@ -185,6 +229,10 @@ def generate_call(model: Small_LLM_Model,
     Returns:
         FunctionCall object with request, chosen name and parameter values.
     """
-    name = generate_name(model, functions, prompt, vocab)
-    parameters: dict[str, str | float | bool] = {}  # TODO: generateparameters
+    context: str = create_context(functions, prompt)
+    name = generate_name(model, context, functions, vocab)
+    context += f'{name}", '
+    context += '"parameters": {'
+    function = next(f for f in functions if f.name == name)
+    parameters = generate_parameters(model, context, function, vocab)
     return FunctionCall(prompt=prompt, name=name, parameters=parameters)
