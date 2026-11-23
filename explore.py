@@ -1,14 +1,11 @@
 # import json
 
 from llm_sdk import Small_LLM_Model
-from src.decoder import generate_text
-
 
 model = Small_LLM_Model()
 path = model.get_path_to_vocab_file()
 # print(path)
 
-print(repr(generate_text(model, "1 + 1 =", 20)))
 
 # clean_vocab = load_vocab(path)
 

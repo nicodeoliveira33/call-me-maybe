@@ -1,6 +1,7 @@
 import json
+from pathlib import Path
 
-from src.models import Function, Prompt
+from src.models import Function, Prompt, FunctionCall
 
 
 def load_functions(file_path: str) -> list[Function]:
@@ -49,3 +50,26 @@ def load_prompts(file_path: str) -> list[Prompt]:
     if not prompts:
         raise ValueError(f"no prompts found in {file_path}")
     return prompts
+
+
+def save_calls(output_path: str, function_calls: list[FunctionCall]) -> None:
+    """Write the function calls to a JSON file.
+
+    Create the parent folder if it does not exist, then write all calls
+    as one JSON array, overwriting the file if it already exists.
+
+    Args:
+        output_path: Path of the JSON file to write.
+        function_calls: Function calls to save, one per processed request.
+
+    Raises:
+        OSError: If the folder cannot be created or the file cannot be
+            written.
+    """
+    calls = [call.model_dump() for call in function_calls]
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as file:
+        json.dump(calls, file, indent=2)
+
+

@@ -35,3 +35,17 @@ class Prompt(BaseModel):
     """
 
     prompt: str
+
+
+class FunctionCall(BaseModel):
+    """Function chosen by the model for one request, with its arguments.
+
+    Attributes:
+        prompt: The original natural-language request.
+        name: Name of the function to call, e.g. fn_add_numbers.
+        parameters: Maps each parameter name to its generated value.
+    """
+
+    prompt: str
+    name: str
+    parameters: dict[str, str | float | bool]

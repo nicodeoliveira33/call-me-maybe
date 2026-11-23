@@ -2,9 +2,7 @@ import json
 
 from llm_sdk import Small_LLM_Model
 
-from src.models import Function
-
-END_OF_TEXT_ID = 151643
+from src.models import Function, FunctionCall
 
 
 def load_vocab(path: str) -> dict[int, str]:
@@ -23,39 +21,6 @@ def load_vocab(path: str) -> dict[int, str]:
         clean_text = text.replace("Ġ", " ").replace("Ċ", "\n")
         id_to_text[token_id] = clean_text
     return id_to_text
-
-
-def generate_text(model: Small_LLM_Model,
-                  prompt: str,
-                  max_new_tokens: int) -> str:
-    """Continue a prompt with greedy decoding, one token at a time.
-
-    At each step the model receives the prompt plus every token generated
-    so far, and the token with the highest logit is appended. Generation
-    stops when the model chooses the end-of-text token or when
-    max_new_tokens tokens have been generated.
-
-    Args:
-        model: Loaded language model used to encode, score and decode.
-        prompt: Text the model continues.
-        max_new_tokens: Maximum number of tokens to generate.
-
-    Returns:
-        The generated continuation only, without the prompt and without
-        the end-of-text token.
-    """
-    prompt_ids: list[int] = model.encode(prompt).tolist()[0]
-    generated_ids: list[int] = []
-    while len(generated_ids) < max_new_tokens:
-        input_ids = prompt_ids + generated_ids
-        logits = model.get_logits_from_input_ids(input_ids)
-        max_logit = max(logits)
-        next_id = logits.index(max_logit)
-        if next_id == END_OF_TEXT_ID:
-            break
-        generated_ids.append(next_id)
-    generated_text = model.decode(generated_ids)
-    return generated_text
 
 
 def create_context(functions: list[Function], prompt: str) -> str:
@@ -159,7 +124,7 @@ def is_number_start(text: str) -> bool:
         text: Text to validate.
 
     Returns:
-    True if the text can still become a valid number.
+        True if the text can still become a valid number.
     """
     valid = "0123456789.-"
     all_valid = all(c in valid for c in text)
@@ -199,3 +164,27 @@ def mask_number_logits(logits: list[float],
             score = float("-inf")
         masked_logits.append(score)
     return masked_logits
+
+
+def generate_call(model: Small_LLM_Model,
+                  functions: list[Function],
+                  prompt: str,
+                  vocab: dict[int, str]) -> FunctionCall:
+    """Build the complete function call for one request.
+
+    The model chooses the function name, then generates a value for each
+    of its parameters.
+
+    Args:
+        model: Loaded language model used to encode and score.
+        functions: Functions loaded from the definitions file; the name
+            and description of each one are listed in the context.
+        prompt: Request from user.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        FunctionCall object with request, chosen name and parameter values.
+    """
+    name = generate_name(model, functions, prompt, vocab)
+    parameters: dict[str, str | float | bool] = {}  # TODO: generateparameters
+    return FunctionCall(prompt=prompt, name=name, parameters=parameters)

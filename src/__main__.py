@@ -3,8 +3,11 @@ import json
 import argparse
 
 from pydantic import ValidationError
+from llm_sdk import Small_LLM_Model
 
-from src.files import load_functions, load_prompts
+from src.decoder import load_vocab, generate_call
+from src.files import load_functions, load_prompts, save_calls
+from src.models import FunctionCall
 
 
 def main() -> None:
@@ -25,9 +28,31 @@ def main() -> None:
     except ValueError as e:
         print(f"Error: Invalid content in JSON file: {e}", file=sys.stderr)
         sys.exit(1)
-    print(functions)
-    print(prompts)
-
+    try:
+        model = Small_LLM_Model()
+        vocab = load_vocab(model.get_path_to_vocab_file())
+    except OSError as e:
+        print("Error: could not load the model"
+              f" or vocabulary:{e}", file=sys.stderr)
+        sys.exit(1)
+    except (RuntimeError, MemoryError) as e:
+        print("Error: not enough memory "
+              f"to load the model {e}", file=sys.stderr)
+        sys.exit(1)
+    except json.JSONDecodeError as e:
+        print(f"Error: vocabulary file: {e}", file=sys.stderr)
+        sys.exit(1)
+    function_calls: list[FunctionCall] = []
+    for p in prompts:
+        if not p.prompt.strip():
+            print("Warning: empty prompt skipped", file=sys.stderr)
+            continue
+        function_calls.append(generate_call(model, functions, p.prompt, vocab))
+    try:
+        save_calls(args.output, function_calls)
+    except OSError as e:
+        print(f"Error: file system: {e}", file=sys.stderr)
+        sys.exit(1)
 
 def parse_args() -> argparse.Namespace:
     """Read the command line arguments.
