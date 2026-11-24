@@ -26,6 +26,23 @@ def is_string_start(text: str) -> bool:
     return True
 
 
+def is_string_end(generated_text: str, token_text: str) -> bool:
+    """Check whether a token closes the JSON string.
+
+    A token that starts with '"' closes a string, except when it comes after a
+    backslash still waiting for its escape character.
+
+    Args:
+        generated_text: Content of the string generated so far, without quotes.
+        token_text: Text of candidate token.
+
+    Returns:
+        True if token_text closes a string.
+    """
+    return (token_text.startswith('"')
+            and not is_string_start(generated_text + '"'))
+
+
 def is_end_token(text: str) -> bool:
     """Check whether a token's text ends a value.
 
