@@ -1,3 +1,31 @@
+def is_string_start(text: str) -> bool:
+    """Check whether the text can be the start of a JSON string's content.
+
+    The text is the part between the quotes. A backslash must be followed
+    by a valid escape character; an unescaped quote or a real line break
+    is never allowed. A backslash at the end is accepted, because the
+    next token can still complete the escape.
+
+    Args:
+        text: Content of the string generated so far, without quotes.
+
+    Returns:
+        True if the text can still become valid string content.
+    """
+    escaped: bool = False
+    valid_escapes: str = "\"\\/ntrbf"
+    for c in text:
+        if escaped:
+            if c not in valid_escapes:
+                return False
+            escaped = False
+        elif c == "\\":
+            escaped = True
+        elif c == '"' or c == "\n":
+            return False
+    return True
+
+
 def is_end_token(text: str) -> bool:
     """Check whether a token's text ends a value.
 
