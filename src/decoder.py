@@ -3,6 +3,7 @@ import json
 from llm_sdk import Small_LLM_Model
 
 from src.models import Function, FunctionCall
+from src.masks import mask_names_logits, mask_number_logits, is_end_token
 
 
 MAX_NUMBER_TOKENS = 32
@@ -45,101 +46,6 @@ def create_context(functions: list[Function], prompt: str) -> str:
     context += f"\nRequest: {prompt}\n"
     context += '{"name": "'
     return context
-
-
-def is_end_token(text: str) -> bool:
-    """Check whether a token's text ends a value.
-
-    Args:
-        text: Text of token.
-
-    Returns:
-        True if token text starts with ',' or '}'.
-    """
-    return text.startswith((",", "}"))
-
-
-def is_number_start(text: str) -> bool:
-    """Check whether the text can be the start of a number.
-
-    Args:
-        text: Text to validate.
-
-    Returns:
-        True if the text can still become a valid number.
-    """
-    valid = "0123456789.-"
-    all_valid = all(c in valid for c in text)
-    valid_count = text.count(".") < 2
-    valid_negative = "-" not in text[1:]
-    return (all_valid and valid_count and valid_negative)
-
-
-def mask_names_logits(logits: list[float],
-                      generated_text: str,
-                      names: list[str],
-                      vocab: dict[int, str]) -> list[float]:
-    """Hide every token that cannot lead to a valid function name.
-
-    A token is allowed when the text generated so far plus the token's
-    text is still the beginning of at least one name. Token IDs that are
-    not in the vocabulary are never allowed.
-
-    Args:
-        logits: Scores from the model, one per token ID.
-        generated_text: Text of the name generated so far.
-        names: Names of the available functions.
-        vocab: Text of each token ID, from load_vocab.
-
-    Returns:
-        A new list with the same scores for allowed tokens and -inf for
-        every other token. The input list is not changed.
-    """
-    masked_logits: list[float] = []
-    for token_id, score in enumerate(logits):
-        if token_id not in vocab:
-            masked_logits.append(float("-inf"))
-            continue
-        text_candidate = generated_text + vocab[token_id]
-        if not any(name.startswith(text_candidate) for name in names):
-            score = float("-inf")
-        masked_logits.append(score)
-    return masked_logits
-
-
-def mask_number_logits(logits: list[float],
-                       generated_text: str,
-                       vocab: dict[int, str]) -> list[float]:
-    """Hide every token that cannot lead to a valid float number.
-
-    An end token (see is_end_token) finishes the number and is allowed
-    only once the number has at least one digit. Any other token is
-    allowed while is_number_start accepts the number generated so far
-    plus the token's text.
-
-    Args:
-        logits: Scores from the model, one per token ID.
-        generated_text: Text of the number generated so far.
-        vocab: Text of each token ID, from load_vocab.
-
-    Returns:
-        A new list with the same scores for allowed tokens and -inf for
-        every other token. The input list is not changed.
-    """
-    masked_logits: list[float] = []
-    for token_id, score in enumerate(logits):
-        if token_id not in vocab:
-            masked_logits.append(float("-inf"))
-            continue
-        token_text = vocab[token_id]
-        if is_end_token(token_text):
-            allowed = any(c.isdigit() for c in generated_text)
-        else:
-            allowed = is_number_start(generated_text + token_text)
-        if not allowed:
-            score = float("-inf")
-        masked_logits.append(score)
-    return masked_logits
 
 
 def generate_name(model: Small_LLM_Model,
