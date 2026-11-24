@@ -136,3 +136,36 @@ def mask_number_logits(logits: list[float],
             score = float("-inf")
         masked_logits.append(score)
     return masked_logits
+
+
+def mask_string_logits(logits: list[float],
+                       generated_text: str,
+                       vocab: dict[int, str]) -> list[float]:
+    """Hide every token that cannot lead to a valid string.
+
+    A token that closes the string (see is_string_end) is always allowed,
+    so an empty string is valid. Any other token is allowed while
+    is_string_start accepts the string generated so far plus the token's
+    text. Token IDs that are not in the vocabulary are never allowed.
+
+    Args:
+        logits: Scores from the model, one per token ID.
+        generated_text: Text of the string generated so far, withput quotes.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        A new list with the same scores for allowed tokens and -inf for
+        every other token. The input list is not changed.
+    """
+    masked_logits: list[float] = []
+    for token_id, score in enumerate(logits):
+        if token_id not in vocab:
+            masked_logits.append(float("-inf"))
+            continue
+        token_text = vocab[token_id]
+        allowed = (is_string_end(generated_text, token_text)
+                   or is_string_start(generated_text + token_text))
+        if not allowed:
+            score = float("-inf")
+        masked_logits.append(score)
+    return masked_logits
