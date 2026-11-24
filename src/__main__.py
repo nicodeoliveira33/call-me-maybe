@@ -54,6 +54,7 @@ def main() -> None:
         print(f"Error: file system: {e}", file=sys.stderr)
         sys.exit(1)
 
+
 def parse_args() -> argparse.Namespace:
     """Read the command line arguments.
 

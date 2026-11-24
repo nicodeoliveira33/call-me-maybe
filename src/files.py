@@ -71,5 +71,3 @@ def save_calls(output_path: str, function_calls: list[FunctionCall]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as file:
         json.dump(calls, file, indent=2)
-
-
