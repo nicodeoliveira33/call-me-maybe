@@ -3,7 +3,11 @@ import json
 from llm_sdk import Small_LLM_Model
 
 from src.models import Function, FunctionCall
-from src.masks import mask_names_logits, mask_number_logits, is_end_token
+from src.masks import (mask_names_logits,
+                       mask_number_logits,
+                       is_end_token,
+                       mask_string_logits,
+                       is_string_end)
 
 
 MAX_NUMBER_TOKENS = 32
@@ -124,11 +128,50 @@ def generate_number(model: Small_LLM_Model,
     return float(generated_number)
 
 
+def generate_string(model: Small_LLM_Model,
+                    context: str,
+                    vocab: dict[int, str],
+                    max_string_tokens: int) -> str:
+    """Let the model generate the string value of one parameter.
+
+    Args:
+        model: Loaded language model used to encode and score.
+        context: Context text ending with the parameter's key, e.g.
+            "s": , ready for the value.
+        vocab: Text of each token ID, from load_vocab.
+        max_string_tokens: Limit of generated tokens (2 x length of request).
+
+    Returns:
+        The generated value, decoded from JSON into a Python string.
+    """
+    new_context = context + '"'
+    new_context_ids: list[int] = model.encode(new_context).tolist()[0]
+    generated_ids: list[int] = []
+    generated_string: str = ""
+    while len(generated_ids) < max_string_tokens:
+        input_ids = new_context_ids + generated_ids
+        logits = model.get_logits_from_input_ids(input_ids)
+        masked_logits = mask_string_logits(logits,
+                                           generated_string,
+                                           vocab)
+        max_logit = max(masked_logits)
+        next_id = masked_logits.index(max_logit)
+        if is_string_end(generated_string, vocab[next_id]):
+            break
+        generated_ids.append(next_id)
+        generated_string += vocab[next_id]
+    if not is_string_end(generated_string, '"'):
+        generated_string = generated_string[:-1]
+    value: str = json.loads('"' + generated_string + '"')
+    return value
+
+
 def generate_parameters(
         model: Small_LLM_Model,
         context: str,
         function: Function,
-        vocab: dict[int, str]) -> dict[str, str | float | bool]:
+        vocab: dict[int, str],
+        max_string_tokens: int) -> dict[str, str | float | bool]:
     """Let the model generate a value for each parameter of a function.
 
     For each parameter, write its key into the context, generate the value
@@ -142,6 +185,7 @@ def generate_parameters(
         function: The function chosen by the model; its parameters give
             the names and types to generate.
         vocab: Text of each token ID, from load_vocab.
+        max_string_tokens: limit of generated tokens (2 x lenght of request).
 
     Returns:
         Maps each parameter name to its generated value, with the Python
@@ -159,7 +203,7 @@ def generate_parameters(
         if type_spec.type == "number":
             value = generate_number(model, context, vocab)
         elif type_spec.type == "string":
-            value = ""  # TODO: generate_string
+            value = generate_string(model, context, vocab, max_string_tokens)
         elif type_spec.type == "boolean":
             value = False  # TODO: generate_boolean
         else:
@@ -194,5 +238,10 @@ def generate_call(model: Small_LLM_Model,
     context += f'{name}", '
     context += '"parameters": {'
     function = next(f for f in functions if f.name == name)
-    parameters = generate_parameters(model, context, function, vocab)
+    max_string_tokens = len(prompt) * 2
+    parameters = generate_parameters(model,
+                                     context,
+                                     function,
+                                     vocab,
+                                     max_string_tokens)
     return FunctionCall(prompt=prompt, name=name, parameters=parameters)
