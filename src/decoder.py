@@ -40,13 +40,15 @@ def create_context(functions: list[Function], prompt: str) -> str:
         prompt: Request from user.
 
     Returns:
-        The context text: one line per function with its name and
-        description, then the user request, ending with {"name": " so
+        The context text: one line per function with its name, parameters
+        and description, then the user request, ending with {"name": " so
         that the model's next tokens are the name of a function.
     """
     context: str = "Functions:\n"
     for function in functions:
-        context += f"- {function.name}: {function.description}\n"
+        params = ", ".join(f"{name}: {type_spec.type}"
+                           for name, type_spec in function.parameters.items())
+        context += f"- {function.name}({params}): {function.description}\n"
     context += f"\nRequest: {prompt}\n"
     context += '{"name": "'
     return context
@@ -238,7 +240,7 @@ def generate_call(model: Small_LLM_Model,
     context += f'{name}", '
     context += '"parameters": {'
     function = next(f for f in functions if f.name == name)
-    max_string_tokens = len(prompt) * 2
+    max_string_tokens = len(prompt)
     parameters = generate_parameters(model,
                                      context,
                                      function,
