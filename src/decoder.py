@@ -2,7 +2,7 @@ import json
 
 from llm_sdk import Small_LLM_Model
 
-from src.models import Function, FunctionCall
+from src.models import Function, FunctionCall, ParamValue
 from src.masks import (mask_names_logits,
                        mask_number_logits,
                        is_end_token,
@@ -146,6 +146,12 @@ def generate_number(model: Small_LLM_Model,
     return float(generated_number)
 
 
+def generate_integer(model: Small_LLM_Model,
+                     context: str,
+                     vocab: dict[int, str]) -> int:
+    """"""
+
+
 def generate_string(model: Small_LLM_Model,
                     context: str,
                     vocab: dict[int, str],
@@ -189,7 +195,7 @@ def generate_parameters(
         context: str,
         function: Function,
         vocab: dict[int, str],
-        max_string_tokens: int) -> dict[str, str | float | bool]:
+        max_string_tokens: int) -> dict[str, ParamValue]:
     """Let the model generate a value for each parameter of a function.
 
     For each parameter, write its key into the context, generate the value
@@ -203,7 +209,7 @@ def generate_parameters(
         function: The function chosen by the model; its parameters give
             the names and types to generate.
         vocab: Text of each token ID, from load_vocab.
-        max_string_tokens: limit of generated tokens (lenght of request).
+        max_string_tokens: Limit of generated tokens (length of request).
 
     Returns:
         Maps each parameter name to its generated value, with the Python
@@ -212,14 +218,16 @@ def generate_parameters(
     Raises:
         ValueError: If a parameter has a type that is not supported.
     """
-    parameters: dict[str, str | float | bool] = {}
+    parameters: dict[str, ParamValue] = {}
     for param, type_spec in function.parameters.items():
         if len(parameters) > 0:
             context += ", "
         context += f'"{param}": '
-        value: str | float | bool
+        value: ParamValue
         if type_spec.type == "number":
             value = generate_number(model, context, vocab)
+        elif type_spec.type == "integer":
+            value = generate_integer(model, context, vocab)
         elif type_spec.type == "string":
             value = generate_string(model, context, vocab, max_string_tokens)
         elif type_spec.type == "boolean":

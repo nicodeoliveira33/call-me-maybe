@@ -3,6 +3,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 
+ParamValue = str | int | float | bool
+
+
 class ReturnTypeSpec(BaseModel):
     """Type specification of returns.
 
@@ -17,7 +20,7 @@ class TypeSpec(BaseModel):
     """Type specification of parameters.
 
     Attributes:
-        type: JSON type of the value: number, integer, string or boolean."
+        type: JSON type of the value: number, integer, string or boolean.
     """
 
     type: Literal["number", "string", "boolean", "integer"]
@@ -60,4 +63,4 @@ class FunctionCall(BaseModel):
 
     prompt: str
     name: str
-    parameters: dict[str, str | float | bool]
+    parameters: dict[str, ParamValue]
