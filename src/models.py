@@ -1,14 +1,26 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 
-class TypeSpec(BaseModel):
-    """Type specification of parameters and returns.
+class ReturnTypeSpec(BaseModel):
+    """Type specification of returns.
 
     Attributes:
-        type: Name of a JSON type, e.g. number or string.
+        type: JSON type of the return value, any type accepted.
     """
 
     type: str
+
+
+class TypeSpec(BaseModel):
+    """Type specification of parameters.
+
+    Attributes:
+        type: JSON type of the value: number, integer, string or boolean."
+    """
+
+    type: Literal["number", "string", "boolean", "integer"]
 
 
 class Function(BaseModel):
@@ -24,7 +36,7 @@ class Function(BaseModel):
     name: str
     description: str
     parameters: dict[str, TypeSpec]
-    returns: TypeSpec
+    returns: ReturnTypeSpec
 
 
 class Prompt(BaseModel):
