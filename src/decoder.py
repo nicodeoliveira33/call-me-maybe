@@ -11,6 +11,15 @@ from src.masks import (mask_names_logits,
 
 
 MAX_NUMBER_TOKENS = 32
+EXAMPLE_CONTEXT = (
+    "Example:\n"
+    "Functions:\n"
+    "- fn_count_matches(text: string, pattern: string): "
+    "Count how many times a regex pattern appears in a text.\n"
+    "\nRequest: Count the uppercase words in 'NASA and ESA launched it'\n"
+    '{"name": "fn_count_matches", "parameters": {"text": '
+    '"NASA and ESA launched it", "pattern": "[A-Z]+"}}\n\n'
+)
 
 
 def load_vocab(path: str) -> dict[int, str]:
@@ -40,11 +49,13 @@ def create_context(functions: list[Function], prompt: str) -> str:
         prompt: Request from user.
 
     Returns:
-        The context text: one line per function with its name, parameters
+        The context text: starts with a fixed example of request and answer,
+        then one line per function with its name, parameters
         and description, then the user request, ending with {"name": " so
         that the model's next tokens are the name of a function.
     """
-    context: str = "Functions:\n"
+    context: str = EXAMPLE_CONTEXT
+    context += "Functions:\n"
     for function in functions:
         params = ", ".join(f"{name}: {type_spec.type}"
                            for name, type_spec in function.parameters.items())
