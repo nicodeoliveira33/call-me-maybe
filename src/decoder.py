@@ -20,6 +20,7 @@ EXAMPLE_CONTEXT = (
     '{"name": "fn_count_matches", "parameters": {"text": '
     '"NASA and ESA launched it", "pattern": "[A-Z]+"}}\n\n'
 )
+BOOLEAN_VALUES = ["true", "false"]
 
 
 def load_vocab(path: str) -> dict[int, str]:
@@ -65,44 +66,48 @@ def create_context(functions: list[Function], prompt: str) -> str:
     return context
 
 
-def generate_name(model: Small_LLM_Model,
-                  context: str,
-                  functions: list[Function],
-                  vocab: dict[int, str]) -> str:
-    """Let the model choose the function name for a request.
+def generate_text_from_list(model: Small_LLM_Model,
+                            context: str,
+                            choices: list[str],
+                            vocab: dict[int, str]) -> str:
+    """Let the model choose one text from a fixed list of choices.
 
-    Generate one token at a time: at each step, mask the logits
-    so that only tokens leading to a valid name remain, and
-    pick the highest score. Stop when no token is allowed or
-    when the token limit (the length of the longest name) is reached.
+    Generate one token at a time: at each step, mask the logits so that
+    only tokens leading to one of the choices remain, and pick the highest
+    score. Stop when no token is allowed, which means a choice is
+    complete, or when the token limit (the length of the longest choice)
+    is reached. Used for function names and for boolean values.
 
     Args:
         model: Loaded language model used to encode and score.
-        context: Context text from create_context, ending with {"name": ".
-        functions: Functions loaded from the definitions file; the name
-            and description of each one are listed in the context.
+        context: Context text ending right where the chosen text starts,
+            e.g. {"name": " for a function name or "on":  for a boolean.
+        choices: Texts the model may generate, e.g. the function names or
+            BOOLEAN_VALUES.
         vocab: Text of each token ID, from load_vocab.
 
     Returns:
-        The name of one of the given functions. The mask guarantees that
-        the generated text is always a complete, existing name.
+        One of the choices. The mask guarantees that the generated text is
+        always a complete choice.
     """
-    names: list[str] = [function.name for function in functions]
-    limit: int = len(max(names, key=len))
+    limit: int = len(max(choices, key=len))
     context_ids: list[int] = model.encode(context).tolist()[0]
     generated_ids: list[int] = []
-    generated_name: str = ""
+    generated_text: str = ""
     while len(generated_ids) < limit:
         input_ids = context_ids + generated_ids
         logits = model.get_logits_from_input_ids(input_ids)
-        masked_logits = mask_names_logits(logits, generated_name, names, vocab)
+        masked_logits = mask_names_logits(logits,
+                                          generated_text,
+                                          choices,
+                                          vocab)
         max_logit = max(masked_logits)
         if max_logit == float("-inf"):
             break
         next_id = masked_logits.index(max_logit)
         generated_ids.append(next_id)
-        generated_name += vocab[next_id]
-    return generated_name
+        generated_text += vocab[next_id]
+    return generated_text
 
 
 def generate_number(model: Small_LLM_Model,
@@ -152,7 +157,7 @@ def generate_string(model: Small_LLM_Model,
         context: Context text ending with the parameter's key, e.g.
             "s": , ready for the value.
         vocab: Text of each token ID, from load_vocab.
-        max_string_tokens: Limit of generated tokens (2 x length of request).
+        max_string_tokens: Limit of generated tokens (length of request).
 
     Returns:
         The generated value, decoded from JSON into a Python string.
@@ -198,7 +203,7 @@ def generate_parameters(
         function: The function chosen by the model; its parameters give
             the names and types to generate.
         vocab: Text of each token ID, from load_vocab.
-        max_string_tokens: limit of generated tokens (2 x lenght of request).
+        max_string_tokens: limit of generated tokens (lenght of request).
 
     Returns:
         Maps each parameter name to its generated value, with the Python
@@ -218,7 +223,10 @@ def generate_parameters(
         elif type_spec.type == "string":
             value = generate_string(model, context, vocab, max_string_tokens)
         elif type_spec.type == "boolean":
-            value = False  # TODO: generate_boolean
+            value = generate_text_from_list(model,
+                                            context,
+                                            BOOLEAN_VALUES,
+                                            vocab) == "true"
         else:
             raise ValueError(f"Unknown type: {type_spec.type} on "
                              f"parameter: {param}.")
@@ -247,11 +255,13 @@ def generate_call(model: Small_LLM_Model,
         FunctionCall object with request, chosen name and parameter values.
     """
     context: str = create_context(functions, prompt)
-    name = generate_name(model, context, functions, vocab)
+    f_names: list[str] = [function.name for function in functions]
+    name = generate_text_from_list(model, context, f_names, vocab)
     context += f'{name}", '
     context += '"parameters": {'
     function = next(f for f in functions if f.name == name)
-    max_string_tokens = len(prompt)
+    prompt_ids: list[int] = model.encode(prompt).tolist()[0]
+    max_string_tokens: int = len(prompt_ids)
     parameters = generate_parameters(model,
                                      context,
                                      function,

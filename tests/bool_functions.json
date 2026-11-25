@@ -1,0 +1,8 @@
+[
+  {
+    "name": "fn_set_light",
+    "description": "Turn the light on or off.",
+    "parameters": {"on": {"type": "boolean"}},
+    "returns": {"type": "string"}
+  }
+]
