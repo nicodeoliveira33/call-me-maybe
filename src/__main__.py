@@ -33,11 +33,11 @@ def main() -> None:
         vocab = load_vocab(model.get_path_to_vocab_file())
     except OSError as e:
         print("Error: could not load the model"
-              f" or vocabulary:{e}", file=sys.stderr)
+              f" or vocabulary: {e}", file=sys.stderr)
         sys.exit(1)
     except (RuntimeError, MemoryError) as e:
         print("Error: not enough memory "
-              f"to load the model {e}", file=sys.stderr)
+              f"to load the model: {e}", file=sys.stderr)
         sys.exit(1)
     except json.JSONDecodeError as e:
         print(f"Error: vocabulary file: {e}", file=sys.stderr)
@@ -52,7 +52,7 @@ def main() -> None:
                                                     p.prompt,
                                                     vocab)
         if f_call is None:
-            print(f"Warning: function not found for prompt: {p.prompt}",
+            print(f"Warning: function not found for prompt: '{p.prompt}'",
                   file=sys.stderr)
             continue
         function_calls.append(f_call)

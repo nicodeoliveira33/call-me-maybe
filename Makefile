@@ -22,14 +22,14 @@ clean:
 
 lint:
 	@echo "Checking flake8 and mypy..."
-	@uv run $(PYTHON) -m flake8 . --extend-exclude=.venv,llm_sdk
+	@uv run $(PYTHON) -m flake8 .
 	@uv run $(PYTHON) -m mypy . --warn-return-any --warn-unused-ignores \
 	--ignore-missing-imports \
 	--disallow-untyped-defs --check-untyped-defs
 
 lint-strict:
 	@echo "Checking flake8 and mypy with '--strict'..."
-	@uv run $(PYTHON) -m flake8 . 
+	@uv run $(PYTHON) -m flake8 .
 	@uv run $(PYTHON) -m mypy . --strict
 
 .PHONY: install run debug clean lint lint-strict
