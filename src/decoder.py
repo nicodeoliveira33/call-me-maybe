@@ -279,7 +279,17 @@ def generate_parameters(
         elif type_spec.type == "integer":
             value = generate_integer(model, context, vocab)
         elif type_spec.type == "string":
-            value = generate_string(model, context, vocab, max_string_tokens)
+            if type_spec.enum is None:
+                value = generate_string(model,
+                                        context,
+                                        vocab,
+                                        max_string_tokens)
+            else:
+                choices: list[str] = [str(t) for t in type_spec.enum]
+                value = generate_text_from_list(model,
+                                                context + '"',
+                                                choices,
+                                                vocab)
         elif type_spec.type == "boolean":
             value = generate_text_from_list(model,
                                             context,

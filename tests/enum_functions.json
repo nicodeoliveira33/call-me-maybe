@@ -1,0 +1,28 @@
+[
+  {
+    "name": "fn_update_firmware",
+    "description": "Install a firmware version on the device.",
+    "parameters": {
+      "version": {
+        "type": "string",
+        "enum": ["v1.0", "v2.0", "v2.1"]
+      }
+    },
+    "returns": {
+      "type": "boolean"
+    }
+  },
+  {
+    "name": "fn_set_mode",
+    "description": "Set the driving mode of the car.",
+    "parameters": {
+      "mode": {
+        "type": "string",
+        "enum": ["eco", "normal", "turbo"]
+      }
+    },
+    "returns": {
+      "type": "boolean"
+    }
+  }
+]

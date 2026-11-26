@@ -21,9 +21,11 @@ class TypeSpec(BaseModel):
 
     Attributes:
         type: JSON type of the value: number, integer, string or boolean.
+        enum: Optional list with allowed values, only applied to type 'string'.
     """
 
     type: Literal["number", "string", "boolean", "integer"]
+    enum: list[ParamValue] | None = None
 
 
 class Function(BaseModel):
