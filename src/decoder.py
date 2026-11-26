@@ -48,7 +48,7 @@ def create_context(functions: list[Function], prompt: str) -> str:
 
     Args:
         functions: Functions loaded from the definitions file; the name,
-        description and parameters of each one are listed in the context.
+            description and parameters of each one are listed in the context.
         prompt: Request from user.
 
     Returns:
