@@ -90,4 +90,8 @@ def parse_args() -> argparse.Namespace:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("Error: Keyboard interrupt by user.", file=sys.stderr)
+        sys.exit(130)
