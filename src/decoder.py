@@ -110,8 +110,11 @@ def generate_text_from_list(model: Small_LLM_Model,
         if max_logit == float("-inf"):
             break
         next_id = masked_logits.index(max_logit)
+        token_text: str = vocab[next_id]
+        if token_text.startswith('"'):
+            break
         generated_ids.append(next_id)
-        generated_text += vocab[next_id]
+        generated_text += token_text
     return generated_text
 
 

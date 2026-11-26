@@ -92,27 +92,32 @@ def mask_names_logits(logits: list[float],
                       vocab: dict[int, str]) -> list[float]:
     """Hide every token that cannot lead to a valid function name.
 
-    A token is allowed when the text generated so far plus the token's
-    text is still the beginning of at least one name. Token IDs that are
-    not in the vocabulary are never allowed.
+    A token is allowed if the generated text plus the token is still
+    the start of at least one name. When the generated text is already
+    a complete name, a token starting with a closing quote (") is also
+    allowed, so the model can stop at a name that is the start of a
+    longer one (e.g. "fn_get" and "fn_get_square_root").
 
     Args:
-        logits: Scores from the model, one per token ID.
-        generated_text: Text of the name generated so far.
-        names: Names of the available functions.
-        vocab: Text of each token ID, from load_vocab.
+        logits: Raw scores from the model, indexed by token ID.
+        generated_text: Text generated so far for this value.
+        names: Valid choices the generated text must match.
+        vocab: Mapping from token ID to token text.
 
     Returns:
-        A new list with the same scores for allowed tokens and -inf for
-        every other token. The input list is not changed.
+        A new list of the same length as logits, with every disallowed
+        token (and every ID not in the vocab) set to -inf.
     """
     masked_logits: list[float] = []
     for token_id, score in enumerate(logits):
         if token_id not in vocab:
             masked_logits.append(float("-inf"))
             continue
-        text_candidate = generated_text + vocab[token_id]
-        if not any(name.startswith(text_candidate) for name in names):
+        token_text: str = vocab[token_id]
+        text_candidate = generated_text + token_text
+        allowed = (any(name.startswith(text_candidate) for name in names)
+                   or (generated_text in names and token_text.startswith('"')))
+        if not allowed:
             score = float("-inf")
         masked_logits.append(score)
     return masked_logits

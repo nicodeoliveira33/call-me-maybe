@@ -1,0 +1,26 @@
+[
+  {
+    "name": "fn_get",
+    "description": "Get the value stored under a key",
+    "parameters": {
+	  "key": {
+		  "type": "string"
+			}
+		},
+    "returns": {
+	  "type": "string"
+	}
+  },
+    {
+    "name": "fn_get_square_root",
+    "description": "Calculate the square root of a number.",
+    "parameters": {
+      "a": {
+        "type": "number"
+      }
+    },
+    "returns": {
+      "type": "number"
+    }
+}
+]
