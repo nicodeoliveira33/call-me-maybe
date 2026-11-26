@@ -5,7 +5,7 @@ import argparse
 from pydantic import ValidationError
 from llm_sdk import Small_LLM_Model
 
-from src.decoder import load_vocab, generate_call
+from src.decoder import load_vocab, generate_call, NO_FUNCTION_FOUND
 from src.files import load_functions, load_prompts, save_calls
 from src.models import FunctionCall
 
@@ -44,22 +44,22 @@ def main() -> None:
         sys.exit(1)
     function_calls: list[FunctionCall] = []
     for p in prompts:
-        if not p.prompt.strip():
-            print("Warning: empty prompt skipped", file=sys.stderr)
-            continue
         try:
-            f_call: FunctionCall | None = generate_call(model,
-                                                        functions,
-                                                        p.prompt,
-                                                        vocab)
+            f_call: FunctionCall = generate_call(model,
+                                                 functions,
+                                                 p.prompt,
+                                                 vocab)
         except (ValueError, RuntimeError) as e:
-            print(f"Warning: error on prompt: '{p.prompt}': {e}",
+            print(f"Warning: error on prompt: '{p.prompt}': {e}: "
+                  "saved as function_not_found",
                   file=sys.stderr)
+            function_calls.append(FunctionCall(prompt=p.prompt,
+                                  name=NO_FUNCTION_FOUND,
+                                  parameters={}))
             continue
-        if f_call is None:
+        if f_call.name == NO_FUNCTION_FOUND:
             print(f"Warning: function not found for prompt: '{p.prompt}'",
                   file=sys.stderr)
-            continue
         function_calls.append(f_call)
     try:
         save_calls(args.output, function_calls)
