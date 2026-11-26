@@ -47,10 +47,15 @@ def main() -> None:
         if not p.prompt.strip():
             print("Warning: empty prompt skipped", file=sys.stderr)
             continue
-        f_call: FunctionCall | None = generate_call(model,
-                                                    functions,
-                                                    p.prompt,
-                                                    vocab)
+        try:
+            f_call: FunctionCall | None = generate_call(model,
+                                                        functions,
+                                                        p.prompt,
+                                                        vocab)
+        except (ValueError, RuntimeError) as e:
+            print(f"Warning: error on prompt: '{p.prompt}': {e}",
+                  file=sys.stderr)
+            continue
         if f_call is None:
             print(f"Warning: function not found for prompt: '{p.prompt}'",
                   file=sys.stderr)
