@@ -22,6 +22,7 @@ EXAMPLE_CONTEXT = (
     '"NASA and ESA launched it", "pattern": "[A-Z]+"}}\n\n'
 )
 BOOLEAN_VALUES = ["true", "false"]
+NO_FUNCTION_FOUND = "function_not_found"
 
 
 def load_vocab(path: str) -> dict[int, str]:
@@ -53,7 +54,8 @@ def create_context(functions: list[Function], prompt: str) -> str:
     Returns:
         The context text: starts with a fixed example of request and answer,
         then one line per function with its name, parameters
-        and description, then the user request, ending with {"name": " so
+        and description, then a NO_FOUND_FUNCTION line for requests that no
+        function matches, then the user request, ending with {"name": " so
         that the model's next tokens are the name of a function.
     """
     context: str = EXAMPLE_CONTEXT
@@ -62,6 +64,8 @@ def create_context(functions: list[Function], prompt: str) -> str:
         params = ", ".join(f"{name}: {type_spec.type}"
                            for name, type_spec in function.parameters.items())
         context += f"- {function.name}({params}): {function.description}\n"
+    context += (f"- {NO_FUNCTION_FOUND}(): Use this when none of the functions"
+                " above matches the request.\n")
     context += f"\nRequest: {prompt}\n"
     context += '{"name": "'
     return context
@@ -277,7 +281,7 @@ def generate_parameters(
 def generate_call(model: Small_LLM_Model,
                   functions: list[Function],
                   prompt: str,
-                  vocab: dict[int, str]) -> FunctionCall:
+                  vocab: dict[int, str]) -> FunctionCall | None:
     """Build the complete function call for one request.
 
     The model chooses the function name, then generates a value for each
@@ -292,10 +296,14 @@ def generate_call(model: Small_LLM_Model,
 
     Returns:
         FunctionCall object with request, chosen name and parameter values.
+        None if no function matches the request.
     """
     context: str = create_context(functions, prompt)
     f_names: list[str] = [function.name for function in functions]
+    f_names.append(NO_FUNCTION_FOUND)
     name = generate_text_from_list(model, context, f_names, vocab)
+    if name == NO_FUNCTION_FOUND:
+        return None
     context += f'{name}", '
     context += '"parameters": {'
     function = next(f for f in functions if f.name == name)

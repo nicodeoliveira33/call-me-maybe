@@ -47,7 +47,15 @@ def main() -> None:
         if not p.prompt.strip():
             print("Warning: empty prompt skipped", file=sys.stderr)
             continue
-        function_calls.append(generate_call(model, functions, p.prompt, vocab))
+        f_call: FunctionCall | None = generate_call(model,
+                                                    functions,
+                                                    p.prompt,
+                                                    vocab)
+        if f_call is None:
+            print(f"Warning: function not found for prompt: {p.prompt}",
+                  file=sys.stderr)
+            continue
+        function_calls.append(f_call)
     try:
         save_calls(args.output, function_calls)
     except OSError as e:
