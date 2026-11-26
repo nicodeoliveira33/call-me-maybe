@@ -193,8 +193,19 @@ def generate_string(model: Small_LLM_Model,
                     max_string_tokens: int) -> str:
     """Let the model generate the string value of one parameter.
 
+    The opening quote is added only to the context given to the model.
+    Generate one token at a time, masking the logits with
+    mask_string_logits and picking the highest score. Stop when a token
+    closes the string (see is_string_end), which is not part of the
+    value, or when max_string_tokens tokens have been generated. The mask
+    works on the vocabulary text, where JSON's special characters are
+    plain ASCII; the final text comes from model.decode, which turns the
+    token bytes into UTF-8 (e.g. accents). A backslash left waiting by
+    the token limit is removed, then the JSON text is decoded with
+    json.loads.
+
     Args:
-        model: Loaded language model used to encode and score.
+        model: Loaded language model used to encode, decode and score.
         context: Context text ending with the parameter's key, e.g.
             "s": , ready for the value.
         vocab: Text of each token ID, from load_vocab.
@@ -219,9 +230,10 @@ def generate_string(model: Small_LLM_Model,
             break
         generated_ids.append(next_id)
         generated_string += vocab[next_id]
-    if not is_string_end(generated_string, '"'):
-        generated_string = generated_string[:-1]
-    value: str = json.loads('"' + generated_string + '"')
+    final_string: str = model.decode(generated_ids)
+    if not is_string_end(final_string, '"'):
+        final_string = final_string[:-1]
+    value: str = json.loads('"' + final_string + '"')
     return value
 
 

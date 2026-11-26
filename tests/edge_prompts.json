@@ -1,0 +1,10 @@
+[
+  {"prompt": "Reverse the string ''"},
+  {"prompt": "What is the sum of 123456789012345 and 987654321098765?"},
+  {"prompt": "What is the sum of -2.5 and 0.75?"},
+  {"prompt": "Greet José"},
+  {"prompt": "Reverse the string 'say \"hi\" now'"},
+  {"prompt": "Reverse the string 'C:\\temp'"},
+  {"prompt": "What is the sum of two and three?"},
+  {"prompt": "Do something with 5"}
+]

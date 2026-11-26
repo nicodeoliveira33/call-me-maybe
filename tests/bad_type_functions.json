@@ -1,0 +1,8 @@
+[
+  {
+    "name": "fn_bad",
+    "description": "A function with an unsupported parameter type.",
+    "parameters": {"x": {"type": "banana"}},
+    "returns": {"type": "string"}
+  }
+]
