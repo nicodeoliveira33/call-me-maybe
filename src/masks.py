@@ -55,6 +55,21 @@ def is_end_token(text: str) -> bool:
     return text.startswith((",", "}"))
 
 
+def is_integer_start(text: str) -> bool:
+    """Check whether the text can be the start of a number.
+
+    Args:
+        text: Text to validate.
+
+    Returns:
+        True if the text can still become a valid integer number.
+    """
+    valid = "0123456789-"
+    all_valid = all(c in valid for c in text)
+    valid_negative = "-" not in text[1:]
+    return (all_valid and valid_negative)
+
+
 def is_number_start(text: str) -> bool:
     """Check whether the text can be the start of a number.
 
@@ -132,6 +147,41 @@ def mask_number_logits(logits: list[float],
             allowed = any(c.isdigit() for c in generated_text)
         else:
             allowed = is_number_start(generated_text + token_text)
+        if not allowed:
+            score = float("-inf")
+        masked_logits.append(score)
+    return masked_logits
+
+
+def mask_integer_logits(logits: list[float],
+                        generated_number: str,
+                        vocab: dict[int, str]) -> list[float]:
+    """Hide every token that cannot lead to a valid integer number.
+
+    An end token (see is_end_token) finishes the number and is allowed
+    only once the number has at least one digit. Any other token is
+    allowed while is_number_start accepts the number generated so far
+    plus the token's text.
+
+    Args:
+        logits: Scores from the model, one per token ID.
+        generated_text: Text of the number generated so far.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        A new list with the same scores for allowed tokens and -inf for
+        every other token. The input list is not changed.
+    """
+    masked_logits: list[float] = []
+    for token_id, score in enumerate(logits):
+        if token_id not in vocab:
+            masked_logits.append(float("-inf"))
+            continue
+        token_text = vocab[token_id]
+        if is_end_token(token_text):
+            allowed = any(c.isdigit() for c in generated_number)
+        else:
+            allowed = is_integer_start(token_text)
         if not allowed:
             score = float("-inf")
         masked_logits.append(score)

@@ -5,8 +5,9 @@ from llm_sdk import Small_LLM_Model
 from src.models import Function, FunctionCall, ParamValue
 from src.masks import (mask_names_logits,
                        mask_number_logits,
-                       is_end_token,
+                       mask_integer_logits,
                        mask_string_logits,
+                       is_end_token,
                        is_string_end)
 
 
@@ -149,7 +150,37 @@ def generate_number(model: Small_LLM_Model,
 def generate_integer(model: Small_LLM_Model,
                      context: str,
                      vocab: dict[int, str]) -> int:
-    """"""
+    """Let the model generate the numeric value (integer) of one parameter.
+
+    Generate one token at a time, masking the logits with
+    mask_number_logits and picking the highest score. Stop when the model
+    chooses an end token (see is_end_token), which is not part of the
+    number, or when MAX_NUMBER_TOKENS tokens have been generated.
+
+    Args:
+        model: Loaded language model used to encode and score.
+        context: Context text ending with the parameter's key, e.g.
+            "a": , ready for the value.
+        vocab: Text of each token ID, from load_vocab.
+
+    Returns:
+        The generated number as a integer. The mask guarantees that the
+        text always has at least one digit, so the conversion never fails.
+    """
+    context_ids: list[int] = model.encode(context).tolist()[0]
+    generated_ids: list[int] = []
+    generated_number: str = ""
+    while len(generated_ids) < MAX_NUMBER_TOKENS:
+        input_ids = context_ids + generated_ids
+        logits = model.get_logits_from_input_ids(input_ids)
+        masked_logits = mask_integer_logits(logits, generated_number, vocab)
+        max_logit = max(masked_logits)
+        next_id = masked_logits.index(max_logit)
+        if is_end_token(vocab[next_id]):
+            break
+        generated_ids.append(next_id)
+        generated_number += vocab[next_id]
+    return int(generated_number)
 
 
 def generate_string(model: Small_LLM_Model,

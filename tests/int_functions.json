@@ -1,0 +1,8 @@
+[
+  {
+    "name": "fn_repeat_text",
+    "description": "Repeat a text a given number of times.",
+    "parameters": {"text": {"type": "string"}, "times": {"type": "integer"}},
+    "returns": {"type": "string"}
+  }
+]
