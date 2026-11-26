@@ -47,14 +47,14 @@ def create_context(functions: list[Function], prompt: str) -> str:
     """Create context with request and functions available for the prompt.
 
     Args:
-        functions: Functions loaded from the definitions file; the name
-            and description of each one are listed in the context.
+        functions: Functions loaded from the definitions file; the name,
+        description and parameters of each one are listed in the context.
         prompt: Request from user.
 
     Returns:
         The context text: starts with a fixed example of request and answer,
         then one line per function with its name, parameters
-        and description, then a NO_FOUND_FUNCTION line for requests that no
+        and description, then a NO_FUNCTION_FOUND line for requests that no
         function matches, then the user request, ending with {"name": " so
         that the model's next tokens are the name of a function.
     """
@@ -81,7 +81,8 @@ def generate_text_from_list(model: Small_LLM_Model,
     only tokens leading to one of the choices remain, and pick the highest
     score. Stop when no token is allowed, which means a choice is
     complete, or when the token limit (the length of the longest choice)
-    is reached. Used for function names and for boolean values.
+    is reached, or when the chosen token starts with a closing quote, which is
+    not added. Used for function names, boolean values and enum values.
 
     Args:
         model: Loaded language model used to encode and score.
@@ -160,7 +161,7 @@ def generate_integer(model: Small_LLM_Model,
     """Let the model generate the numeric value (integer) of one parameter.
 
     Generate one token at a time, masking the logits with
-    mask_number_logits and picking the highest score. Stop when the model
+    mask_integer_logits and picking the highest score. Stop when the model
     chooses an end token (see is_end_token), which is not part of the
     number, or when MAX_NUMBER_TOKENS tokens have been generated.
 
@@ -171,7 +172,7 @@ def generate_integer(model: Small_LLM_Model,
         vocab: Text of each token ID, from load_vocab.
 
     Returns:
-        The generated number as a integer. The mask guarantees that the
+        The generated number as an integer. The mask guarantees that the
         text always has at least one digit, so the conversion never fails.
     """
     context_ids: list[int] = model.encode(context).tolist()[0]
@@ -250,7 +251,8 @@ def generate_parameters(
 
     For each parameter, write its key into the context, generate the value
     with the mask of its type, then add the value to the context so the
-    next parameter sees it.
+    next parameter sees it. A string parameter with an enum is chosen
+    from its allowed values with generate_text_from_list.
 
     Args:
         model: Loaded language model used to encode and score.

@@ -90,7 +90,7 @@ def mask_names_logits(logits: list[float],
                       generated_text: str,
                       names: list[str],
                       vocab: dict[int, str]) -> list[float]:
-    """Hide every token that cannot lead to a valid function name.
+    """Hide every token that cannot lead to one of the given choices.
 
     A token is allowed if the generated text plus the token is still
     the start of at least one name. When the generated text is already

@@ -14,7 +14,10 @@ def load_functions(file_path: str) -> list[Function]:
         List of validated Function objects.
 
     Raises:
+        OSError: If file doesn't exist or can't be read.
+        json.JSONDecodeError: If the file has invalid JSON content.
         ValueError: If the list has no elements or if content is not a list.
+        ValidationError: If an element is rejected by the pydantic model.
     """
     with open(file_path) as f:
         data = json.load(f)
@@ -38,7 +41,10 @@ def load_prompts(file_path: str) -> list[Prompt]:
         List of validated Prompt objects.
 
     Raises:
+        OSError: If file doesn't exist or can't be read.
+        json.JSONDecodeError: If the file has invalid JSON content.
         ValueError: If the list has no elements or if content is not a list.
+        ValidationError: If an element is rejected by the pydantic model.
     """
     with open(file_path) as f:
         data = json.load(f)
