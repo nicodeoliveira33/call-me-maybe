@@ -154,7 +154,7 @@ A character such as `é` is two bytes in UTF-8, and the vocabulary stores each b
 |---------|---------|
 | Functions, not classes, for the logic | The subject only requires classes to use pydantic. The work is a pipeline (read → generate → write), and each step is a function with clear inputs and outputs. The classes are the data: the input and output records, validated by pydantic |
 | The program writes the JSON structure; the model only writes values | The keys, quotes, commas and braces are fixed by the schema. Generating them would only add steps where the model could go wrong |
-| One example in the context | A second example, added to fix the `" *"` replacement, made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either (see Challenges). I kept the original one, which teaches the model what a regex looks like |
+| One example in the context | A second example, added to fix the `" *"` replacement, made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either, and neither did Qwen3's chat format (see Challenges). I kept the original one, which teaches the model what a regex looks like |
 | `function_not_found` as a choice | The function is chosen by the model, as the subject requires; the model needs a way to say that nothing matches |
 | One output object per request | The subject says "for each prompt, add a JSON object". The output always has as many entries as the input, in the same order. A request with no call gets `"name": "function_not_found"` and `"parameters": {}` |
 | Empty request → `function_not_found` without calling the model | It is a valid element of the list (the prompt is a string), but there is nothing to ask |
@@ -177,6 +177,7 @@ On the provided tests (`data/input/`, 11 requests):
 | 📊 Measure | ✅ Result |
 |---------|--------|
 | Function chosen | 11 / 11 |
+| Requests fully correct (name and every argument) | 10 / 11 |
 | Arguments | 18 / 19 |
 | Valid JSON | 100 % (guaranteed by the masks) |
 | Types matching the definitions | 100 % (guaranteed by the masks) |
@@ -217,6 +218,7 @@ The output is always parseable JSON with exactly the keys `prompt`, `name` and `
 | JSON escapes | Telling apart a backslash followed by `n` (two characters) from a real line break (one character). I checked the characters with `list()` until the rule was clear, then wrote `is_string_start` |
 | The `" *"` replacement (a space before the asterisk) | I tried a second example in the context to correct it. Overall accuracy went down, so I removed it and documented the error as a model limitation |
 | `-2.5` saved as `2.5` | I printed the 5 best tokens before and after the mask for the first token of the number. Both lists were the same (`2`, `0`, `1`, `3`, `5`): the mask allows `-`, but the model does not want it. Replacing the context example with one containing `-2.5` did not change this, and broke a regex that was correct (`([0-9]+)` became `([0-9]+)\s([0-9]+)\s([0-9]+`). I went back to the original example |
+| Trying Qwen3's chat format (`<\|im_start\|>system`, `user`, `assistant`, empty `<think>` block) | The model was trained as an assistant in this format, so I tested it in two layouts (example inside the system message, then example as an earlier conversation). It fixed two edge cases (`''` stayed empty, `C:\temp` kept its backslash) but broke a regex in the provided tests: 9/11 requests fully correct instead of 10/11, below the 90 % the evaluation asks for. I kept the plain-text context |
 
 ### ⚠️ Known limitations of the model
 
