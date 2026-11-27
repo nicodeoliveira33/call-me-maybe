@@ -154,7 +154,7 @@ A character such as `é` is two bytes in UTF-8, and the vocabulary stores each b
 |---------|---------|
 | Functions, not classes, for the logic | The subject only requires classes to use pydantic. The work is a pipeline (read → generate → write), and each step is a function with clear inputs and outputs. The classes are the data: the input and output records, validated by pydantic |
 | The program writes the JSON structure; the model only writes values | The keys, quotes, commas and braces are fixed by the schema. Generating them would only add steps where the model could go wrong |
-| One example in the context | A second example was tested and gave worse results than one |
+| One example in the context | A second example, added to fix the `" *"` replacement, made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either (see Challenges). I kept the original one, which teaches the model what a regex looks like |
 | `function_not_found` as a choice | The function is chosen by the model, as the subject requires; the model needs a way to say that nothing matches |
 | One output object per request | The subject says "for each prompt, add a JSON object". The output always has as many entries as the input, in the same order. A request with no call gets `"name": "function_not_found"` and `"parameters": {}` |
 | Empty request → `function_not_found` without calling the model | It is a valid element of the list (the prompt is a string), but there is nothing to ask |
@@ -215,14 +215,15 @@ The output is always parseable JSON with exactly the keys `prompt`, `name` and `
 | `fn_get` could never be chosen when `fn_get_square_root` existed | The mask now also allows the closing quote after a complete name, so the model can stop there |
 | An integer mask that only checked the token, not the whole number | After `5`, the token `-` passed and `int("5-")` failed. The mask now checks the number generated so far plus the token |
 | JSON escapes | Telling apart a backslash followed by `n` (two characters) from a real line break (one character). I checked the characters with `list()` until the rule was clear, then wrote `is_string_start` |
-| Too many examples in the context | Two examples made the model worse than one. I kept one, with a function that is not in the input |
+| The `" *"` replacement (a space before the asterisk) | I tried a second example in the context to correct it. Overall accuracy went down, so I removed it and documented the error as a model limitation |
+| `-2.5` saved as `2.5` | I printed the 5 best tokens before and after the mask for the first token of the number. Both lists were the same (`2`, `0`, `1`, `3`, `5`): the mask allows `-`, but the model does not want it. Replacing the context example with one containing `-2.5` did not change this, and broke a regex that was correct (`([0-9]+)` became `([0-9]+)\s([0-9]+)\s([0-9]+`). I went back to the original example |
 
 ### ⚠️ Known limitations of the model
 
 These come from the model's choices, not from the structure, which stays valid:
 
-- 🔁 `Reverse the string ''` gives `"olleh"`: the model fills the empty string with a word from its training.
-- ➖ `-2.5` can lose its sign: the mask allows the `-`, but the model does not always choose it.
+- 🔁 `Reverse the string ''` gives `"olleh"`: the model invents a value instead of closing the string at once (the mask allows the empty string).
+- ➖ `-2.5` is saved as `2.5`: the mask allows the `-`, but the model prefers `2` even without any mask (measured on the scores of the first token).
 - 📁 `C:\temp` becomes `C:` + tab + `emp`: the model writes `\t`, which is a valid JSON escape for a tab.
 
 ---
@@ -236,7 +237,7 @@ All test files are in `tests/` and are run with the normal command, for example 
 | `make lint` | | flake8 and mypy: no issues |
 | Invalid input files: broken JSON, empty file, binary file, a number, an object, an empty list, missing field, wrong field type | `tests/inputs/` (8 files) | `Error: ...` and exit code 1, no traceback |
 | Unknown parameter type | `bad_type_functions.json` | Validation error before the model is loaded |
-| Missing file, directory as input | | `Error: ...` and exit code 1 |
+| Missing file | | `Error: ...` and exit code 1 |
 | Provided tests | `data/input/` | 11/11 functions, 18/19 arguments |
 | Booleans | `bool_functions.json`, `bool_prompts.json` | `true` / `false` |
 | Integers | `int_functions.json`, `int_prompts.json` | `3` and `12`, no decimal point |
@@ -247,6 +248,7 @@ All test files are in `tests/` and are run with the normal command, for example 
 | Edge cases: empty string, large numbers, negative decimals, accents, quotes, backslash, numbers in words, vague request | `edge_prompts.json` | No crash, valid JSON in every case |
 | An error in the middle of the generation (forced with a temporary `raise`) | | Warning for each request, all saved as `function_not_found`, no traceback |
 | `Ctrl+C` while loading and while generating | | Message only, exit code 130, message on stderr |
+| Why a value is wrong: model or mask? | | The 5 best tokens printed before and after the mask (temporary debug print), to see whether the mask removed the model's choice |
 | Regression | | After every change, the output of the provided tests compared with `diff` to the previous one |
 
 ---
