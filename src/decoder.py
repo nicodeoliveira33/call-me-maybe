@@ -237,6 +237,8 @@ def generate_string(model: Small_LLM_Model,
     final_string: str = model.decode(generated_ids)
     if not is_string_end(final_string, '"'):
         final_string = final_string[:-1]
+    if not final_string.isspace():
+        final_string = final_string.strip()
     value: str = json.loads('"' + final_string + '"')
     return value
 
