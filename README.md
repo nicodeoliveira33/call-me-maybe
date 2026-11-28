@@ -144,7 +144,7 @@ After each value, `json.dumps(value)` writes it into the context. This gives the
 
 ### 🔤 Strings and UTF-8
 
-A character such as `é` is two bytes in UTF-8, and the vocabulary stores each byte as one symbol (`é` appears as `Ã©`). The mask works on the vocabulary text, where the JSON special characters (`"`, `\`) are plain ASCII, so it can check the structure. The final value comes from `model.decode(generated_ids)`, which joins the bytes and decodes them as UTF-8. Spaces at both ends are removed, unless the value is only spaces. The result is then read with `json.loads`, which turns the escapes (`\"`, `\n`) into real characters.
+A character such as `é` is two bytes in UTF-8, and the vocabulary stores each byte as one symbol (`é` appears as `Ã©`). The mask works on the vocabulary text, where the JSON special characters (`"`, `\`) are plain ASCII, so it can check the structure. The final value comes from `model.decode(generated_ids)`, which joins the bytes and decodes them as UTF-8. The result is then read with `json.loads`, which turns the escapes (`\"`, `\n`) into real characters.
 
 ---
 
@@ -154,7 +154,7 @@ A character such as `é` is two bytes in UTF-8, and the vocabulary stores each b
 |---------|---------|
 | Functions, not classes, for the logic | The work is a pipeline (read → generate → write), and each step is a function with clear inputs and outputs. The classes are the data: the input and output records, validated by pydantic |
 | The program writes the JSON structure; the model only writes values | The keys, quotes, commas and braces are fixed by the schema. Generating them would only add steps where the model could go wrong |
-| One example in the context | A second example, added to fix the `" *"` replacement (later fixed by stripping spaces), made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either, and neither did Qwen3's chat format (see Challenges). I kept the original one, which teaches the model what a regex looks like |
+| One example in the context | A second example, added to try to fix the `" *"` replacement, made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either, and neither did Qwen3's chat format (see Challenges). I kept the original one, which teaches the model what a regex looks like |
 | `function_not_found` as a choice | The function is always chosen by the model, never by a rule in the code; the model needs a way to say that nothing matches |
 | One output object per request | Every request gets an answer. The output always has as many entries as the input, in the same order. A request with no call gets `"name": "function_not_found"` and `"parameters": {}` |
 | Empty request → `function_not_found` without calling the model | It is a valid element of the list (the prompt is a string), but there is nothing to ask |
@@ -164,7 +164,6 @@ A character such as `é` is two bytes in UTF-8, and the vocabulary stores each b
 | `enum` | A parameter with an `enum` must only take one of its listed values. An `enum` of any type is accepted when reading (the file is never rejected), and a string with an `enum` is chosen from its values with the same mask as the function names |
 | Unknown parameter types rejected when reading | `TypeSpec.type` is a `Literal` of the four supported types. A wrong type is reported clearly before the model is loaded, instead of failing in the middle |
 | Any return type accepted | The program never uses `returns`, so it should not reject a file because of it |
-| Spaces around a string value removed, unless the value is only spaces | The model sometimes adds a leading space (`" *"` for "with asterisks"): in English text, a space usually comes before a word. A value such as a single space (`" "`, e.g. "replace with spaces") is a real answer and is kept, which `isspace()` checks |
 | `Ctrl+C` caught around `main()` | `KeyboardInterrupt` is not a subclass of `Exception`, so it can happen anywhere and must be caught at the top |
 
 ---
@@ -217,7 +216,6 @@ The output is always parseable JSON with exactly the keys `prompt`, `name` and `
 | `fn_get` could never be chosen when `fn_get_square_root` existed | The mask now also allows the closing quote after a complete name, so the model can stop there |
 | An integer mask that only checked the token, not the whole number | After `5`, the token `-` passed and `int("5-")` failed. The mask now checks the number generated so far plus the token |
 | JSON escapes | Telling apart a backslash followed by `n` (two characters) from a real line break (one character). I checked the characters with `list()` until the rule was clear, then wrote `is_string_start` |
-| The `" *"` replacement (a space before the asterisk) | I first tried a second example in the context; overall accuracy went down, so I removed it. The fix was simpler: strip the spaces around a string value, except when the value is only spaces. This gave 11/11 on the provided tests |
 | `-2.5` saved as `2.5` | I printed the 5 best tokens before and after the mask for the first token of the number. Both lists were the same (`2`, `0`, `1`, `3`, `5`): the mask allows `-`, but the model does not want it. Replacing the context example with one containing `-2.5` did not change this, and broke a regex that was correct (`([0-9]+)` became `([0-9]+)\s([0-9]+)\s([0-9]+`). I went back to the original example |
 | Trying Qwen3's chat format (`<\|im_start\|>system`, `user`, `assistant`, empty `<think>` block) | The model was trained as an assistant in this format, so I tested it in two layouts (example inside the system message, then example as an earlier conversation). It fixed two edge cases (`''` stayed empty, `C:\temp` kept its backslash) but broke a regex in the provided tests: 9/11 requests fully correct instead of 10/11. I kept the plain-text context |
 
@@ -242,7 +240,6 @@ All test files are in `tests/` and are run with the normal command, for example 
 | Unknown parameter type | `bad_type_functions.json` | Validation error before the model is loaded |
 | Missing file | | `Error: ...` and exit code 1 |
 | Provided tests | `data/input/` | 11/11 functions, 19/19 arguments |
-| Spaces around strings | `space_prompts.json`, plus the rule checked on its own (`' *'`, `' '`, `'   '`, `'hello'`, `''`) | `" *"` becomes `"*"`; a value made only of spaces is kept |
 | Booleans | `bool_functions.json`, `bool_prompts.json` | `true` / `false` |
 | Integers | `int_functions.json`, `int_prompts.json` | `3` and `12`, no decimal point |
 | Requests with no matching function | `no_function_prompts.json` | Saved as `function_not_found`, the others unchanged |
