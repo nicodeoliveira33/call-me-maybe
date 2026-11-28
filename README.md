@@ -25,9 +25,9 @@ A 0.6B model asked to "answer in JSON" fails often: it adds prose, forgets quote
 | `src/files.py` | Reads and validates the two input files (`load_functions`, `load_prompts`) and writes the output (`save_calls`) |
 | `src/decoder.py` | The generation: vocabulary, context, and one generator per value type (`generate_call`, `generate_parameters`, `generate_number`, `generate_integer`, `generate_string`, `generate_text_from_list`) |
 | `src/masks.py` | The constraints: one mask per value type, and the small checks they use (`is_number_start`, `is_string_end`, ...) |
-| `llm_sdk/` | The SDK provided with the subject (`Small_LLM_Model`), used only through its public methods |
+| `llm_sdk/` | The provided SDK (`Small_LLM_Model`), used only through its public methods |
 
-The dependencies go one way only: `__main__.py` → `decoder.py` → `masks.py`. The masks know nothing about the model: they receive a list of scores and return a new one, so they can be tested without loading it. As the subject asks, every class is a pydantic model.
+The dependencies go one way only: `__main__.py` → `decoder.py` → `masks.py`. The masks know nothing about the model: they receive a list of scores and return a new one, so they can be tested without loading it. Every class is a pydantic model, so all the data is validated.
 
 ---
 
@@ -65,8 +65,8 @@ make run                                   # same as the first line
 ```bash
 make debug          # runs the program under pdb
 make clean          # removes __pycache__ and .mypy_cache
-make lint           # flake8 + mypy with the flags required by the subject
-make lint-strict    # flake8 + mypy --strict (optional rule of the subject)
+make lint           # flake8 + mypy with the required flags
+make lint-strict    # flake8 + mypy --strict
 ```
 
 ### ⚠️ Errors and warnings
@@ -144,7 +144,7 @@ After each value, `json.dumps(value)` writes it into the context. This gives the
 
 ### 🔤 Strings and UTF-8
 
-A character such as `é` is two bytes in UTF-8, and the vocabulary stores each byte as one symbol (`é` appears as `Ã©`). The mask works on the vocabulary text, where the JSON special characters (`"`, `\`) are plain ASCII, so it can check the structure. The final value comes from `model.decode(generated_ids)`, which joins the bytes and decodes them as UTF-8. The result is then read with `json.loads`, which turns the escapes (`\"`, `\n`) into real characters.
+A character such as `é` is two bytes in UTF-8, and the vocabulary stores each byte as one symbol (`é` appears as `Ã©`). The mask works on the vocabulary text, where the JSON special characters (`"`, `\`) are plain ASCII, so it can check the structure. The final value comes from `model.decode(generated_ids)`, which joins the bytes and decodes them as UTF-8. Spaces at both ends are removed, unless the value is only spaces. The result is then read with `json.loads`, which turns the escapes (`\"`, `\n`) into real characters.
 
 ---
 
@@ -152,18 +152,19 @@ A character such as `é` is two bytes in UTF-8, and the vocabulary stores each b
 
 | 🧭 Decision | 💡 Reason |
 |---------|---------|
-| Functions, not classes, for the logic | The subject only requires classes to use pydantic. The work is a pipeline (read → generate → write), and each step is a function with clear inputs and outputs. The classes are the data: the input and output records, validated by pydantic |
+| Functions, not classes, for the logic | The work is a pipeline (read → generate → write), and each step is a function with clear inputs and outputs. The classes are the data: the input and output records, validated by pydantic |
 | The program writes the JSON structure; the model only writes values | The keys, quotes, commas and braces are fixed by the schema. Generating them would only add steps where the model could go wrong |
-| One example in the context | A second example, added to fix the `" *"` replacement, made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either, and neither did Qwen3's chat format (see Challenges). I kept the original one, which teaches the model what a regex looks like |
-| `function_not_found` as a choice | The function is chosen by the model, as the subject requires; the model needs a way to say that nothing matches |
-| One output object per request | The subject says "for each prompt, add a JSON object". The output always has as many entries as the input, in the same order. A request with no call gets `"name": "function_not_found"` and `"parameters": {}` |
+| One example in the context | A second example, added to fix the `" *"` replacement (later fixed by stripping spaces), made the overall accuracy worse. Replacing the example with one that also showed a negative number did not help either, and neither did Qwen3's chat format (see Challenges). I kept the original one, which teaches the model what a regex looks like |
+| `function_not_found` as a choice | The function is always chosen by the model, never by a rule in the code; the model needs a way to say that nothing matches |
+| One output object per request | Every request gets an answer. The output always has as many entries as the input, in the same order. A request with no call gets `"name": "function_not_found"` and `"parameters": {}` |
 | Empty request → `function_not_found` without calling the model | It is a valid element of the list (the prompt is a string), but there is nothing to ask |
-| `number` written as a float | The evaluation requires `2.0`, not `2`. The text is converted with `float()` and saved as a float |
+| `number` written as a float | A JSON `number` is written as a floating-point value (`2.0`, not `2`). The text is converted with `float()` and saved as a float |
 | Limits: 32 tokens for a number, the request's token count for a string | A value cannot be longer than what the request contains; the limits only stop the model from looping |
 | Closing quote allowed after a complete name | Without it, a name that is the start of another (`fn_get` and `fn_get_square_root`) could never be chosen: the mask would always force the longer one |
-| `enum` | The evaluation checks that values stay within predefined options. An `enum` of any type is accepted when reading (the file is never rejected), and a string with an `enum` is chosen from its values with the same mask as the function names |
+| `enum` | A parameter with an `enum` must only take one of its listed values. An `enum` of any type is accepted when reading (the file is never rejected), and a string with an `enum` is chosen from its values with the same mask as the function names |
 | Unknown parameter types rejected when reading | `TypeSpec.type` is a `Literal` of the four supported types. A wrong type is reported clearly before the model is loaded, instead of failing in the middle |
 | Any return type accepted | The program never uses `returns`, so it should not reject a file because of it |
+| Spaces around a string value removed, unless the value is only spaces | The model sometimes adds a leading space (`" *"` for "with asterisks"): in English text, a space usually comes before a word. A value such as a single space (`" "`, e.g. "replace with spaces") is a real answer and is kept, which `isspace()` checks |
 | `Ctrl+C` caught around `main()` | `KeyboardInterrupt` is not a subclass of `Exception`, so it can happen anywhere and must be caught at the top |
 
 ---
@@ -177,21 +178,21 @@ On the provided tests (`data/input/`, 11 requests):
 | 📊 Measure | ✅ Result |
 |---------|--------|
 | Function chosen | 11 / 11 |
-| Requests fully correct (name and every argument) | 10 / 11 |
-| Arguments | 18 / 19 |
+| Requests fully correct (name and every argument) | 11 / 11 |
+| Arguments | 19 / 19 |
 | Valid JSON | 100 % (guaranteed by the masks) |
 | Types matching the definitions | 100 % (guaranteed by the masks) |
 
-The one wrong argument: for "Replace all vowels in 'Programming is fun' with asterisks", the model writes the replacement as `" *"` (with a space) instead of `"*"`. The structure is valid; the content is the model's choice.
+Before the last change, one argument was wrong: for "Replace all vowels in 'Programming is fun' with asterisks", the model wrote the replacement as `" *"` (with a space). Removing the spaces around string values (see Design decisions) fixed it.
 
 ### ⏱️ Speed
 
 | 💻 Machine | ⏱️ Time for the 11 requests |
 |---------|--------------------------|
-| 42 Lisboa computer | 1 min 41 s to 1 min 54 s |
+| School computer | 1 min 41 s to 1 min 54 s |
 | Personal laptop (CPU, low memory) | 4 min 04 s |
 
-Both are under the 5-minute limit of the subject.
+Both stay under 5 minutes.
 
 ### ⚙️ Where the time goes
 
@@ -216,9 +217,9 @@ The output is always parseable JSON with exactly the keys `prompt`, `name` and `
 | `fn_get` could never be chosen when `fn_get_square_root` existed | The mask now also allows the closing quote after a complete name, so the model can stop there |
 | An integer mask that only checked the token, not the whole number | After `5`, the token `-` passed and `int("5-")` failed. The mask now checks the number generated so far plus the token |
 | JSON escapes | Telling apart a backslash followed by `n` (two characters) from a real line break (one character). I checked the characters with `list()` until the rule was clear, then wrote `is_string_start` |
-| The `" *"` replacement (a space before the asterisk) | I tried a second example in the context to correct it. Overall accuracy went down, so I removed it and documented the error as a model limitation |
+| The `" *"` replacement (a space before the asterisk) | I first tried a second example in the context; overall accuracy went down, so I removed it. The fix was simpler: strip the spaces around a string value, except when the value is only spaces. This gave 11/11 on the provided tests |
 | `-2.5` saved as `2.5` | I printed the 5 best tokens before and after the mask for the first token of the number. Both lists were the same (`2`, `0`, `1`, `3`, `5`): the mask allows `-`, but the model does not want it. Replacing the context example with one containing `-2.5` did not change this, and broke a regex that was correct (`([0-9]+)` became `([0-9]+)\s([0-9]+)\s([0-9]+`). I went back to the original example |
-| Trying Qwen3's chat format (`<\|im_start\|>system`, `user`, `assistant`, empty `<think>` block) | The model was trained as an assistant in this format, so I tested it in two layouts (example inside the system message, then example as an earlier conversation). It fixed two edge cases (`''` stayed empty, `C:\temp` kept its backslash) but broke a regex in the provided tests: 9/11 requests fully correct instead of 10/11, below the 90 % the evaluation asks for. I kept the plain-text context |
+| Trying Qwen3's chat format (`<\|im_start\|>system`, `user`, `assistant`, empty `<think>` block) | The model was trained as an assistant in this format, so I tested it in two layouts (example inside the system message, then example as an earlier conversation). It fixed two edge cases (`''` stayed empty, `C:\temp` kept its backslash) but broke a regex in the provided tests: 9/11 requests fully correct instead of 10/11. I kept the plain-text context |
 
 ### ⚠️ Known limitations of the model
 
@@ -240,7 +241,8 @@ All test files are in `tests/` and are run with the normal command, for example 
 | Invalid input files: broken JSON, empty file, binary file, a number, an object, an empty list, missing field, wrong field type | `tests/inputs/` (8 files) | `Error: ...` and exit code 1, no traceback |
 | Unknown parameter type | `bad_type_functions.json` | Validation error before the model is loaded |
 | Missing file | | `Error: ...` and exit code 1 |
-| Provided tests | `data/input/` | 11/11 functions, 18/19 arguments |
+| Provided tests | `data/input/` | 11/11 functions, 19/19 arguments |
+| Spaces around strings | `space_prompts.json`, plus the rule checked on its own (`' *'`, `' '`, `'   '`, `'hello'`, `''`) | `" *"` becomes `"*"`; a value made only of spaces is kept |
 | Booleans | `bool_functions.json`, `bool_prompts.json` | `true` / `false` |
 | Integers | `int_functions.json`, `int_prompts.json` | `3` and `12`, no decimal point |
 | Requests with no matching function | `no_function_prompts.json` | Saved as `function_not_found`, the others unchanged |
@@ -348,5 +350,5 @@ AI (Claude) was used as a mentor and reviewer, not as a code generator for the f
 
 - 🧠 Explanation of concepts (tokens and logits, byte-level BPE, constrained decoding, JSON strings and escapes, pydantic models and optional fields, the exception hierarchy), with worked examples before writing code.
 - 🐛 Code review after each piece: bugs and edge cases were pointed out (for example, an integer mask that only checked the token, a name that could never be chosen because it was the start of another one, or accents broken by the byte-level vocabulary), and I fixed them.
-- 🧪 Testing: suggestions of test files and edge cases, and a final review of the project against the subject and the evaluation sheet.
+- 🧪 Testing: suggestions of test files and edge cases, and a final review of the whole project before submission.
 - ✍️ Suggestions for docstring wording and commit messages, and a first draft of this README, which I reviewed and rewrote.
