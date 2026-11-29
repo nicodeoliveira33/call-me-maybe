@@ -11,7 +11,17 @@ from src.models import FunctionCall
 
 
 def main() -> None:
-    """Read arguments, load the inputs and output them."""
+    """Run the whole program: read, generate and write the function calls.
+
+    Parse the arguments, load and validate the two input files, load the
+    model and its vocabulary, then generate one function call per prompt
+    and save them all to the output file. A prompt that fails during
+    generation is saved as function_not_found, with a warning, and the
+    others continue.
+
+    Exits with code 1 and an error message on stderr if an input file,
+    the model or the output file cannot be used.
+    """
     args = parse_args()
     try:
         functions = load_functions(args.functions_definition)
