@@ -188,7 +188,7 @@ Before the last change, one argument was wrong: for "Replace all vowels in 'Prog
 
 | 💻 Machine | ⏱️ Time for the 11 requests |
 |---------|--------------------------|
-| School computer | 1 min 41 s to 1 min 54 s |
+| School computer | 1 min 41 s to 2 min 49 s (depends on the load of the machine)|
 | Personal laptop (CPU, low memory) | 4 min 04 s |
 
 Both stay under 5 minutes.
